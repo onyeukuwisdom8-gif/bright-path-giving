@@ -384,6 +384,34 @@
   .wallet-note{color:var(--ink-soft);font-size:14.5px;margin:14px 0 0;line-height:1.55}
   .admin-don-title{font-family:var(--serif);font-size:23px;color:var(--green-deep);margin:0 0 14px}
 
+  /* ---------- Admin messages (coordinator chat inbox) ---------- */
+  .admin-chat{margin:0 0 26px}
+  .admin-chat-note{color:var(--ink-soft);margin:-6px 0 16px;font-size:15.5px;line-height:1.55;max-width:640px}
+  .admin-chat-setup{display:none;background:var(--mint-pale);color:var(--green-deep);border-radius:10px;padding:12px 14px;font-size:15.5px;line-height:1.5;margin:0 0 14px}
+  .admin-chat-setup.show{display:block}
+  .admin-chat-actions{margin-bottom:14px}
+  .admin-chat-list{display:flex;flex-direction:column;gap:12px;margin-bottom:22px}
+  .admin-chat-row{display:flex;gap:14px;align-items:flex-start;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;cursor:pointer;text-align:left;width:100%;font-family:var(--sans);color:var(--ink)}
+  .admin-chat-row:hover{border-color:var(--green-soft)}
+  .admin-chat-row .who{font-weight:700;color:var(--green-deep);font-size:16px;margin-bottom:3px}
+  .admin-chat-row .prev{color:var(--ink-soft);font-size:15px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .admin-chat-row .meta{margin-left:auto;flex:none;text-align:right;color:var(--ink-soft);font-size:13.5px;white-space:nowrap}
+  .admin-chat-badge{display:inline-block;background:var(--green);color:#fff;font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 9px;margin-top:6px}
+  .admin-chat-view{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:22px}
+  .admin-chat-view[hidden]{display:none}
+  .admin-chat-head{font-family:var(--serif);font-size:19px;color:var(--green-deep);margin:14px 0 4px}
+  .admin-chat-msgs{display:flex;flex-direction:column;gap:10px;max-height:320px;overflow-y:auto;margin:14px 0}
+  .admin-chat-msg{max-width:85%;border-radius:14px;padding:10px 14px;font-size:15.5px;line-height:1.5}
+  .admin-chat-msg.visitor{align-self:flex-start;background:#fff;border:1px solid var(--line)}
+  .admin-chat-msg.coordinator{align-self:flex-end;background:var(--mint-pale);color:var(--green-deep)}
+  .admin-chat-msg .who{display:block;font-size:12.5px;font-weight:700;color:var(--ink-soft);margin-bottom:3px}
+  .admin-chat-msg .when{display:block;font-size:12px;color:var(--ink-soft);margin-top:4px}
+  .admin-chat-reply{display:flex;gap:10px;flex-wrap:wrap}
+  .admin-chat-reply input{flex:1;min-width:220px;border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;font-size:15.5px;font-family:var(--sans);background:#fff;color:var(--ink)}
+  .admin-chat-reply input:focus{outline:none;border-color:var(--green-soft)}
+  .admin-chat-err{display:none;color:var(--red);font-size:15px;font-weight:600;margin:10px 0 0}
+  .admin-chat-err.show{display:block}
+
   /* ---------- Admin password gate ---------- */
   .gate-in{min-height:100%;display:flex;align-items:center;justify-content:center;padding:36px 20px}
   .gate-card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:34px 30px;max-width:420px;width:100%;box-shadow:0 18px 50px rgba(23,61,43,.10);text-align:left}
@@ -1094,6 +1122,29 @@
       </div>
       <p class="wallet-note">Saved addresses are kept in this browser (local storage), so they stay on the site on this device. You can edit them here at any time, or remove one to go back to its placeholder.</p>
     </section>
+    <section class="admin-chat" aria-labelledby="adminChatTitle">
+      <h3 class="admin-don-title" id="adminChatTitle">Messages</h3>
+      <p class="admin-chat-note">Messages from visitors using the 'Chat with a coordinator' section on the website. Reply here — your reply appears on the visitor's screen.</p>
+      <p class="admin-chat-setup" id="adminChatSetup">Chat is being set up — please check back shortly.</p>
+      <div class="admin-chat-actions">
+        <button class="btn btn-outline-green" id="adminChatRefresh" type="button">Refresh</button>
+      </div>
+      <div class="admin-chat-list" id="adminChatList"></div>
+      <div class="admin-empty" id="adminChatEmpty" hidden>
+        <strong style="font-family:var(--serif);font-size:20px;color:var(--green-deep);display:block;margin-bottom:4px">No messages yet</strong>
+        When a visitor writes in the chat, it will appear here.
+      </div>
+      <div class="admin-chat-view" id="adminChatView" hidden>
+        <button class="btn btn-outline-green" id="adminChatBack" type="button">← Back to messages</button>
+        <div class="admin-chat-head"><strong id="adminChatName">Visitor</strong></div>
+        <div class="admin-chat-msgs" id="adminChatMsgs" role="log" aria-live="polite"></div>
+        <div class="admin-chat-reply">
+          <input id="adminChatReply" type="text" placeholder="Write your reply…" autocomplete="off" />
+          <button class="btn btn-green" id="adminChatSend" type="button">Send reply</button>
+        </div>
+        <p class="admin-chat-err" id="adminChatErr" role="alert">Reply could not be sent — please try again.</p>
+      </div>
+    </section>
     <h3 class="admin-don-title">Recorded donations</h3>
     <div class="don-list" id="adminList"></div>
     <div class="admin-empty" id="adminEmpty">
@@ -1794,11 +1845,18 @@
     syncWalletInputs();
     hideWalletMsg();
     adminPanel.hidden = false;
+    startAdminChat();
     document.body.style.overflow = 'hidden';
   }
   function closeAdmin(){
     adminUnlocked = false;
     adminPanel.hidden = true;
+    stopAdminChat();
+    adminChatOpenId = null;
+    var chatViewEl = document.getElementById('adminChatView');
+    if(chatViewEl) chatViewEl.hidden = true;
+    var chatListEl = document.getElementById('adminChatList');
+    if(chatListEl) chatListEl.hidden = false;
     var gateEl = document.getElementById('adminGate');
     if(gateEl) gateEl.hidden = true;
     document.body.style.overflow = '';
@@ -1807,6 +1865,213 @@
     }
   }
   document.getElementById('closeAdmin').addEventListener('click', closeAdmin);
+
+  /* ---------- Admin messages (coordinator chat inbox) ----------
+     Two-way inbox for the 'Chat with a coordinator' section on the
+     website. Talks to the same /api/chat Pages Function as the public
+     chat. Polls only while the admin panel is open. */
+  var adminChatList = document.getElementById('adminChatList');
+  var adminChatEmpty = document.getElementById('adminChatEmpty');
+  var adminChatView = document.getElementById('adminChatView');
+  var adminChatMsgs = document.getElementById('adminChatMsgs');
+  var adminChatName = document.getElementById('adminChatName');
+  var adminChatReply = document.getElementById('adminChatReply');
+  var adminChatSend = document.getElementById('adminChatSend');
+  var adminChatErr = document.getElementById('adminChatErr');
+  var adminChatSetup = document.getElementById('adminChatSetup');
+  var adminChatRefresh = document.getElementById('adminChatRefresh');
+  var adminChatBack = document.getElementById('adminChatBack');
+  var adminChatTimer = null;
+  var adminChatTick = 0;
+  var adminChatOpenId = null;
+  var adminChatSetupFailed = false;
+  var adminChatLastListKey = '';
+  var adminChatLastMsgKey = '';
+  var ADMIN_CHAT_READ_KEY = 'bpg_admin_chat_read_v1';
+
+  function adminChatReadMap(){
+    try { return JSON.parse(localStorage.getItem(ADMIN_CHAT_READ_KEY) || '{}') || {}; } catch(e){ return {}; }
+  }
+  function adminChatMarkRead(sessionId, ts){
+    try {
+      var m = adminChatReadMap();
+      m[sessionId] = ts;
+      localStorage.setItem(ADMIN_CHAT_READ_KEY, JSON.stringify(m));
+    } catch(e){}
+  }
+  function adminChatFmtTime(ts){
+    try { return new Date(ts).toLocaleString(); } catch(e){ return ''; }
+  }
+  function adminChatEl(tag, cls, text){
+    var el = document.createElement(tag);
+    if(cls) el.className = cls;
+    if(text !== undefined && text !== null) el.textContent = text;
+    return el;
+  }
+  function adminChatShowSetup(){
+    adminChatSetupFailed = true;
+    if(adminChatSetup) adminChatSetup.classList.add('show');
+    stopAdminChat();
+  }
+  function adminChatFetchSessions(){
+    return fetch('/api/chat?admin=1', {cache: 'no-store'})
+      .then(function(res){
+        if(res.status === 503){ adminChatShowSetup(); return null; }
+        if(!res.ok) return null;
+        return res.json();
+      })
+      .then(function(data){
+        if(!data || !Array.isArray(data.sessions)) return null;
+        return data.sessions;
+      })
+      .catch(function(){ return null; });
+  }
+  function adminChatRenderList(sessions){
+    if(!adminChatList) return;
+    adminChatList.innerHTML = '';
+    var readMap = adminChatReadMap();
+    if(!sessions.length){
+      if(adminChatEmpty) adminChatEmpty.hidden = false;
+      return;
+    }
+    if(adminChatEmpty) adminChatEmpty.hidden = true;
+    sessions.slice(0, 20).forEach(function(s){
+      var row = adminChatEl('button', 'admin-chat-row');
+      row.type = 'button';
+      var main = adminChatEl('div');
+      main.appendChild(adminChatEl('div', 'who', s.name || 'Visitor'));
+      var prev = adminChatEl('div', 'prev', 'Loading…');
+      main.appendChild(prev);
+      var meta = adminChatEl('div', 'meta', adminChatFmtTime(s.lastTs));
+      var isNew = s.lastFrom === 'visitor' && (!readMap[s.sessionId] || s.lastTs > readMap[s.sessionId]);
+      if(isNew){
+        meta.appendChild(document.createElement('br'));
+        meta.appendChild(adminChatEl('span', 'admin-chat-badge', 'New'));
+      }
+      row.appendChild(main);
+      row.appendChild(meta);
+      row.addEventListener('click', function(){ adminChatOpenSession(s.sessionId, s.name || 'Visitor'); });
+      adminChatList.appendChild(row);
+      fetch('/api/chat?session=' + encodeURIComponent(s.sessionId), {cache: 'no-store'})
+        .then(function(res){ return res.ok ? res.json() : null; })
+        .then(function(data){
+          if(!data || !Array.isArray(data.messages) || !data.messages.length) return;
+          var last = data.messages[data.messages.length - 1];
+          var label = last.from === 'coordinator' ? 'You: ' : '';
+          prev.textContent = (label + last.text).slice(0, 120);
+        })
+        .catch(function(){ prev.textContent = s.count + (s.count === 1 ? ' message' : ' messages'); });
+    });
+  }
+  function adminChatRefreshList(){
+    if(adminChatSetupFailed) return;
+    adminChatFetchSessions().then(function(sessions){
+      if(sessions === null) return;
+      var key = sessions.map(function(s){ return s.sessionId + ':' + s.lastTs + ':' + s.lastFrom; }).join('|');
+      if(key === adminChatLastListKey) return;
+      adminChatLastListKey = key;
+      adminChatRenderList(sessions);
+    });
+  }
+  function adminChatOpenSession(sessionId, name){
+    adminChatOpenId = sessionId;
+    if(adminChatName) adminChatName.textContent = name;
+    if(adminChatView) adminChatView.hidden = false;
+    if(adminChatList) adminChatList.hidden = true;
+    if(adminChatEmpty) adminChatEmpty.hidden = true;
+    adminChatLastMsgKey = '';
+    adminChatFetchConversation();
+  }
+  function adminChatCloseSession(){
+    adminChatOpenId = null;
+    if(adminChatView) adminChatView.hidden = true;
+    if(adminChatList) adminChatList.hidden = false;
+    adminChatLastListKey = '';
+    adminChatRefreshList();
+  }
+  function adminChatFetchConversation(){
+    if(!adminChatOpenId) return;
+    fetch('/api/chat?session=' + encodeURIComponent(adminChatOpenId), {cache: 'no-store'})
+      .then(function(res){
+        if(res.status === 503){ adminChatShowSetup(); return null; }
+        if(!res.ok) return null;
+        return res.json();
+      })
+      .then(function(data){
+        if(!data || !Array.isArray(data.messages)) return;
+        var msgs = data.messages;
+        var key = msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '');
+        if(key === adminChatLastMsgKey) return;
+        adminChatLastMsgKey = key;
+        adminChatRenderConversation(msgs);
+        if(msgs.length) adminChatMarkRead(adminChatOpenId, msgs[msgs.length - 1].ts);
+      })
+      .catch(function(){ /* transient network error; keep polling */ });
+  }
+  function adminChatRenderConversation(msgs){
+    if(!adminChatMsgs) return;
+    adminChatMsgs.innerHTML = '';
+    msgs.forEach(function(m){
+      var wrap = adminChatEl('div', 'admin-chat-msg ' + (m.from === 'coordinator' ? 'coordinator' : 'visitor'));
+      wrap.appendChild(adminChatEl('span', 'who', m.from === 'coordinator' ? 'You' : (m.name || 'Visitor')));
+      wrap.appendChild(adminChatEl('div', null, m.text));
+      wrap.appendChild(adminChatEl('span', 'when', adminChatFmtTime(m.ts)));
+      adminChatMsgs.appendChild(wrap);
+    });
+    adminChatMsgs.scrollTop = adminChatMsgs.scrollHeight;
+  }
+  function adminChatTickFn(){
+    if(adminPanel.hidden){ stopAdminChat(); return; }
+    adminChatTick++;
+    if(adminChatOpenId) adminChatFetchConversation();
+    if(adminChatTick % 2 === 0) adminChatRefreshList();
+  }
+  function startAdminChat(){
+    if(adminChatSetupFailed) return;
+    if(adminChatTimer) return;
+    adminChatTick = 0;
+    adminChatLastListKey = '';
+    adminChatRefreshList();
+    adminChatTimer = setInterval(adminChatTickFn, 5000);
+  }
+  function stopAdminChat(){
+    if(adminChatTimer){ clearInterval(adminChatTimer); adminChatTimer = null; }
+  }
+  function adminChatSendReply(){
+    if(!adminChatOpenId) return;
+    var text = adminChatReply ? adminChatReply.value.trim() : '';
+    if(!text) return;
+    if(adminChatSend) adminChatSend.disabled = true;
+    if(adminChatErr) adminChatErr.classList.remove('show');
+    fetch('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({sessionId: adminChatOpenId, name: 'Coordinator', text: text, from: 'coordinator'})
+    })
+    .then(function(res){ if(!res.ok) throw new Error('send failed'); return res.json(); })
+    .then(function(){
+      if(adminChatReply) adminChatReply.value = '';
+      adminChatLastMsgKey = '';
+      adminChatFetchConversation();
+    })
+    .catch(function(){
+      if(adminChatErr) adminChatErr.classList.add('show');
+    })
+    .finally(function(){
+      if(adminChatSend) adminChatSend.disabled = false;
+      if(adminChatReply) adminChatReply.focus();
+    });
+  }
+  if(adminChatRefresh) adminChatRefresh.addEventListener('click', function(){
+    adminChatLastListKey = '';
+    adminChatRefreshList();
+    if(adminChatOpenId) adminChatFetchConversation();
+  });
+  if(adminChatBack) adminChatBack.addEventListener('click', adminChatCloseSession);
+  if(adminChatSend) adminChatSend.addEventListener('click', adminChatSendReply);
+  if(adminChatReply) adminChatReply.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){ e.preventDefault(); adminChatSendReply(); }
+  });
 
   /* ---------- Admin password gate ----------
      The admin is not linked anywhere on the site. It opens only at the
