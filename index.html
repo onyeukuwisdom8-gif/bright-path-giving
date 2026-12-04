@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
 <link rel="icon" href="data:," />
+<link rel="manifest" href="/manifest.json" />
+<meta name="theme-color" content="#173d2b" />
+<meta name="mobile-web-app-capable" content="yes" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Bright Path" />
 <title>Bright Path Giving</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1902,6 +1909,16 @@
   } else {
     revealEls.forEach(function(el){ el.classList.add('in'); });
   }
+})();
+</script>
+<script>
+/* PWA: register the service worker. Guarded so a failed registration
+   (e.g. non-HTTPS preview) never breaks the page. */
+(function(){
+  if (!('serviceWorker' in navigator)) return;
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('/sw.js').catch(function(){ /* offline shell unavailable; page works as normal */ });
+  });
 })();
 </script>
 </body>
