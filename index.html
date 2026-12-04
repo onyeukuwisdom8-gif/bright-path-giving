@@ -431,6 +431,26 @@
     figure.photo img{transition:none}
     .splash-heart path,.spark,.splash-glow,.splash-word{animation-duration:.01s !important;animation-delay:0s !important}
   }
+
+  /* ---------- Coordinator chat ---------- */
+  .chat-section{background:var(--paper);border-top:1px solid var(--line)}
+  .chat-in{max-width:680px;margin:0 auto}
+  .chat-sub{color:var(--ink-soft);margin:0 0 22px;max-width:560px}
+  .chat-thread{height:260px;overflow-y:auto;background:var(--cream);border:1px solid var(--line);border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:10px}
+  .chat-empty,.chat-note{color:var(--ink-soft);text-align:center;margin:auto;font-size:15.5px}
+  .chat-msg{max-width:78%;padding:9px 13px;border-radius:12px;line-height:1.45;overflow-wrap:break-word}
+  .chat-msg .chat-meta{display:block;font-size:12px;font-weight:700;letter-spacing:.02em;margin-bottom:2px;opacity:.75}
+  .chat-msg .chat-time{font-weight:400;opacity:.7}
+  .chat-msg.visitor{align-self:flex-end;background:var(--green);color:#fff;border-bottom-right-radius:4px}
+  .chat-msg.coordinator{align-self:flex-start;background:#fff;border:1px solid var(--line);color:var(--ink);border-bottom-left-radius:4px}
+  .chat-error{display:none;color:var(--red);font-size:14.5px;margin:10px 0 0}
+  .chat-error.show{display:block}
+  .chat-name-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .chat-name{width:100%;margin-top:12px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:16px;color:var(--ink)}
+  .chat-input-row{display:flex;gap:10px;margin-top:10px}
+  .chat-input{flex:1;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:16px;color:var(--ink)}
+  .chat-fab{position:fixed;right:18px;bottom:18px;z-index:60;width:58px;height:58px;border-radius:50%;border:0;background:var(--green);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px rgba(16,41,29,.35)}
+  .chat-fab:hover{background:var(--peach-deep)}
 </style>
 </head>
 <body>
@@ -642,16 +662,6 @@
         <p class="body">That is why Bright Path Giving stays small and local on purpose. We would rather help a few people well — and keep helping them next week, and the week after — than make big promises we cannot keep.</p>
         <p class="body">If you give, volunteer, or simply share our story, you become part of that steady, unhurried kind of care. Thank you for being here.</p>
       </div>
-      <div class="trust-box reveal" id="trust">
-        <h3>Trust is part of the work</h3>
-        <p>We would rather be honest with you now than impressive. So, plainly:</p>
-        <ul>
-          <li>This website is a <strong>preview</strong>. No charge is made and no donation is recorded here.</li>
-          <li>“Bright Path Giving” is a <strong>working name</strong> while the effort is being set up, and it can be changed.</li>
-          <li>Addresses, registration details and partner names will only be published once they are <strong>verified</strong> — nothing here should be treated as confirmed yet.</li>
-          <li>When giving opens for real, every amount and how it was used will be accounted for openly.</li>
-        </ul>
-      </div>
     </div>
   </section>
 
@@ -720,6 +730,28 @@
     </div>
   </section>
 </main>
+
+<!-- Coordinator chat -->
+<section class="block chat-section" id="coordinator-chat" aria-labelledby="chatTitle">
+  <div class="chat-in">
+    <h2 id="chatTitle">Chat with a coordinator</h2>
+    <p class="chat-sub">Questions about donating, PayPal details or another payment method? Message a coordinator here — we reply as soon as we can.</p>
+    <div class="chat-thread" id="chatThread" role="log" aria-live="polite" aria-label="Chat messages">
+      <p class="chat-empty" id="chatEmpty">No messages yet — say hello and a coordinator will reply here.</p>
+    </div>
+    <p class="chat-error" id="chatError" role="alert">Message could not be sent — please try again.</p>
+    <label class="chat-name-label" for="chatName">Your name</label>
+    <input type="text" id="chatName" class="chat-name" placeholder="Your name (optional)" maxlength="80" autocomplete="name">
+    <div class="chat-input-row">
+      <input type="text" id="chatText" class="chat-input" placeholder="Write your message…" maxlength="1000" aria-label="Write your message" autocomplete="off">
+      <button type="button" id="chatSend" class="btn btn-green">Send</button>
+    </div>
+  </div>
+</section>
+
+<button type="button" id="chatFab" class="chat-fab" aria-label="Chat with a coordinator">
+  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+</button>
 
 <!-- Footer -->
 <footer id="contact">
@@ -1919,6 +1951,135 @@
   window.addEventListener('load', function(){
     navigator.serviceWorker.register('/sw.js').catch(function(){ /* offline shell unavailable; page works as normal */ });
   });
+})();
+</script>
+<script>
+/* Coordinator chat — two-way visitor <-> coordinator via /api/chat (Pages Function + KV).
+   Messages are rendered with textContent only, never innerHTML, so visitor text cannot inject HTML. */
+(function(){
+  var thread = document.getElementById('chatThread');
+  var emptyEl = document.getElementById('chatEmpty');
+  var errorEl = document.getElementById('chatError');
+  var nameInput = document.getElementById('chatName');
+  var textInput = document.getElementById('chatText');
+  var sendBtn = document.getElementById('chatSend');
+  var fab = document.getElementById('chatFab');
+  if (!thread || !textInput || !sendBtn) return;
+
+  var KEY = 'bpg_chat_session';
+  var sessionId = null;
+  try { sessionId = localStorage.getItem(KEY); } catch (e) { sessionId = null; }
+  if (!sessionId) {
+    sessionId = 's-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    try { localStorage.setItem(KEY, sessionId); } catch (e) { /* private mode; session lasts for this visit */ }
+  }
+
+  var lastKey = '';
+  var setupFailed = false;
+  var sending = false;
+
+  function fmtTime(ts){
+    try { return new Date(ts).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}); }
+    catch (e) { return ''; }
+  }
+
+  function render(messages){
+    thread.innerHTML = '';
+    if (!messages || !messages.length) {
+      if (emptyEl) thread.appendChild(emptyEl);
+      return;
+    }
+    messages.forEach(function(m){
+      var wrap = document.createElement('div');
+      wrap.className = 'chat-msg ' + (m.from === 'coordinator' ? 'coordinator' : 'visitor');
+      var meta = document.createElement('span');
+      meta.className = 'chat-meta';
+      var label = document.createElement('span');
+      label.textContent = m.from === 'coordinator' ? 'Coordinator' : 'You';
+      var time = document.createElement('span');
+      time.className = 'chat-time';
+      time.textContent = ' · ' + fmtTime(m.ts);
+      meta.appendChild(label);
+      meta.appendChild(time);
+      var body = document.createElement('div');
+      body.textContent = m.text || '';
+      wrap.appendChild(meta);
+      wrap.appendChild(body);
+      thread.appendChild(wrap);
+    });
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  function showSetupNote(){
+    setupFailed = true;
+    thread.innerHTML = '';
+    var note = document.createElement('p');
+    note.className = 'chat-note';
+    note.textContent = 'Chat is being set up — please check back shortly.';
+    thread.appendChild(note);
+  }
+
+  function poll(){
+    if (setupFailed) return;
+    fetch('/api/chat?session=' + encodeURIComponent(sessionId), {cache: 'no-store'})
+      .then(function(res){
+        if (res.status === 503) { showSetupNote(); return null; }
+        if (!res.ok) return null;
+        return res.json();
+      })
+      .then(function(data){
+        if (!data || !Array.isArray(data.messages)) return;
+        var msgs = data.messages;
+        var key = msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '');
+        if (key === lastKey) return;
+        lastKey = key;
+        render(msgs);
+      })
+      .catch(function(){ /* transient network error; keep polling */ });
+  }
+
+  function send(){
+    if (sending) return;
+    var text = textInput.value.trim();
+    if (!text) return;
+    sending = true;
+    sendBtn.disabled = true;
+    if (errorEl) errorEl.classList.remove('show');
+    fetch('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({sessionId: sessionId, name: nameInput ? nameInput.value.trim() : '', text: text, from: 'visitor'})
+    })
+    .then(function(res){
+      if (!res.ok) throw new Error('send failed');
+      return res.json();
+    })
+    .then(function(){
+      textInput.value = '';
+      poll();
+    })
+    .catch(function(){
+      if (errorEl) errorEl.classList.add('show');
+    })
+    .finally(function(){
+      sending = false;
+      sendBtn.disabled = false;
+      textInput.focus();
+    });
+  }
+
+  sendBtn.addEventListener('click', send);
+  textInput.addEventListener('keydown', function(e){
+    if (e.key === 'Enter') { e.preventDefault(); send(); }
+  });
+  if (fab) fab.addEventListener('click', function(){
+    var sec = document.getElementById('coordinator-chat');
+    if (sec) sec.scrollIntoView({behavior: 'smooth'});
+    if (textInput) textInput.focus({preventScroll: true});
+  });
+
+  poll();
+  setInterval(poll, 5000);
 })();
 </script>
 </body>
