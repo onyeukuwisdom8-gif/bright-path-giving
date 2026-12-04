@@ -41,6 +41,11 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname === '/story.mp4' || req.destination === 'video' || req.destination === 'audio') {
     return;
   }
+  // Never cache or intercept the chat API — messages must always go to
+  // the network so the visitor sees coordinator replies live.
+  if (url.pathname.startsWith('/api/')) {
+    return;
+  }
   // Page navigations: network first, cached shell when offline.
   if (req.mode === 'navigate') {
     event.respondWith(
