@@ -5,17 +5,30 @@
    POST /api/donations
      body: { ref, amount, method, frequency?, name?, email?, note?,
              tx_ref?, transaction_id?, date? }
-     Stores one donation record (key donation:<ref>) and updates the
-     donations:index list (most recent first). Returns { ok: true, ref }.
-     Called by the donation flow after a card payment succeeds or after
-     a crypto / bank transfer is confirmed. Fire-and-forget: the flow
-     never waits on it and never fails the donor if it is unavailable.
-     After storing, it also sends the donor an automatic email receipt
-     via Resend (when RESEND_API_KEY is set on the Pages project).
+     Stores one donation record (key donation:<ref>) with status
+     "pending" and updates the donations:index list (most recent
+     first). Returns { ok: true, ref, status: "pending" }.
+     Called by the donation flow after a card payment succeeds or
+     after a crypto / bank transfer is confirmed. Fire-and-forget:
+     the flow never waits on it and never fails the donor if the
+     server is unavailable. No email is sent here — the donor only
+     receives a receipt after the company approves the payment
+     (see the approve action below).
+   POST /api/donations  { action: "approve", ref }
+     Called by the admin panel's Pending payments section. Loads the
+     record, sets status to "approved", updates the index, and only
+     then sends the donor their receipt email via Resend (when
+     RESEND_API_KEY is set). Approving a payment that is already
+     approved does nothing and does NOT send a second email.
+     Returns { ok: true, ref, status: "approved" }.
+     Records created before this approval flow existed have no
+     status field; they are treated as already approved, because
+     their receipt was sent automatically under the old flow.
    GET /api/donations?admin=1
      Returns { donations: [ { ref, amount, method, frequency, name,
-     email, note, tx_ref, transaction_id, date } ] } most-recent first,
-     for the admin panel's Donation record list.
+     email, note, tx_ref, transaction_id, date, status,
+     approved_at } ] } most-recent first, for the admin panel's
+     Donation record list and Pending payments section.
 */
 
 const MAX_RECORDS_INDEX = 500;
@@ -134,6 +147,47 @@ export async function onRequest(context) {
     } catch {
       return json({ ok: false, error: "invalid json" }, 400);
     }
+
+    /* --- Approve a pending payment (admin panel) --- */
+    if (body.action === "approve") {
+      const ref = cleanRef(body.ref);
+      if (!ref) return json({ ok: false, error: "ref required" }, 400);
+      let record = null;
+      try {
+        record = await kv.get(`donation:${ref}`, "json");
+      } catch {
+        record = null;
+      }
+      if (!record) return json({ ok: false, error: "donation not found" }, 404);
+      // Already approved (or created before this flow, so its receipt
+      // was already sent): do nothing and never send a second email.
+      if (!record.status || record.status === "approved") {
+        return json({ ok: true, ref, status: "approved", already: true });
+      }
+      record.status = "approved";
+      record.approved_at = new Date().toISOString();
+      await kv.put(`donation:${ref}`, JSON.stringify(record));
+      // Update the index entry so the admin list shows the new status.
+      let index = [];
+      try {
+        index = (await kv.get("donations:index", "json")) || [];
+      } catch {
+        index = [];
+      }
+      if (!Array.isArray(index)) index = [];
+      index = index.map((r) => (r && r.ref === ref ? record : r));
+      await kv.put("donations:index", JSON.stringify(index));
+      // Only now, after the company has approved, send the donor
+      // their confirmation email.
+      if (context.waitUntil) {
+        context.waitUntil(sendReceiptEmail(env, record));
+      } else {
+        await sendReceiptEmail(env, record);
+      }
+      return json({ ok: true, ref, status: "approved" });
+    }
+
+    /* --- Record a new donation (always pending) --- */
     const ref = cleanRef(body.ref);
     const amount = Number(body.amount);
     const method = cleanText(body.method, 40);
@@ -152,6 +206,7 @@ export async function onRequest(context) {
       tx_ref: cleanRef(body.tx_ref),
       transaction_id: cleanText(body.transaction_id, 80),
       date: cleanText(body.date, 40) || new Date().toISOString(),
+      status: "pending",
     };
 
     await kv.put(`donation:${ref}`, JSON.stringify(record));
@@ -169,15 +224,9 @@ export async function onRequest(context) {
     index = index.slice(0, MAX_RECORDS_INDEX);
     await kv.put("donations:index", JSON.stringify(index));
 
-    // Send the donor an automatic email receipt (skipped silently
-    // when RESEND_API_KEY is not set on the project).
-    if (context.waitUntil) {
-      context.waitUntil(sendReceiptEmail(env, record));
-    } else {
-      sendReceiptEmail(env, record);
-    }
-
-    return json({ ok: true, ref });
+    // No email here. The receipt is sent only when the company
+    // approves this payment from the admin panel (see above).
+    return json({ ok: true, ref, status: "pending" });
   }
 
   if (request.method === "GET") {
