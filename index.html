@@ -358,6 +358,11 @@
   .don-meta{flex:1;min-width:200px;color:var(--ink-soft);font-size:15.5px;line-height:1.5}
   .don-meta strong{color:var(--ink)}
   .don-meta .ref{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14.5px}
+  .don-status{font-weight:700}
+  .don-status.pending{color:#b7791f}
+  .don-status.approved{color:var(--green-deep)}
+  .don-approve{flex-shrink:0;align-self:center;padding:9px 18px;font-size:14.5px}
+  .don-approve:disabled{opacity:.55;cursor:default}
   .don-del{
     background:transparent;border:1.5px solid var(--line);color:var(--red);border-radius:999px;cursor:pointer;
     font-family:var(--sans);font-weight:600;font-size:14.5px;padding:8px 18px;min-height:42px;
@@ -961,7 +966,7 @@
       <h3 id="setupTitle">PayPal is being set up</h3>
       <div class="setup-box">
         <strong>No charge has been made</strong>
-        <p id="setupText">PayPal giving is being set up and is not live yet, so no payment has been taken. You can still give today by crypto or bank transfer — choose “Another way to give” below.</p>
+        <p id="setupText">PayPal giving is being set up and is not live yet, so no payment has been taken. If you would like to give by PayPal, please kindly contact our coordinators through the customer chat support to request PayPal.</p>
       </div>
       <div class="flow-nav">
         <button class="btn btn-outline-green" id="setupAnother" type="button">Another way to give</button>
@@ -1027,7 +1032,7 @@
       <div class="thankyou">
         <svg viewBox="0 0 100 92" fill="#f0a178" aria-hidden="true"><path d="M50 84 C20 62 8 44 8 29 C8 15 18 6 30 6 C39 6 47 11 50 19 C53 11 61 6 70 6 C82 6 92 15 92 29 C92 44 80 62 50 84 Z"/></svg>
         <h3>Thank you for your kindness</h3>
-        <p class="sub" id="tyText">Your donation has been recorded. Please keep your reference — you can use it with the “Confirm donation” check on this page.</p>
+        <p class="sub" id="tyText">Your donation has been recorded and is pending confirmation. You will receive a confirmation email once our team confirms your payment. Please keep your reference — you can use it with the “Confirm donation” check on this page.</p>
         <p class="ref-big" id="tyRef">BPG-2026-XXXXXX</p>
         <p class="sub" id="tySummary"></p>
         <div class="flow-nav">
@@ -1153,6 +1158,17 @@
         <strong style="font-family:var(--serif);font-size:20px;color:var(--green-deep);display:block;margin-bottom:4px">No donations recorded yet</strong>
         When a visitor completes a donation, it will appear here with its amount, payment method, reference and date.
       </div>
+    </section>
+    <section class="admin-chat" aria-labelledby="adminPendingTitle">
+      <h3 class="admin-don-title" id="adminPendingTitle">Pending payments</h3>
+      <p class="admin-chat-note">Payments waiting for the company to confirm. Every donation on the website stays pending here until you approve it — only then does the donor receive their confirmation email.</p>
+      <p class="admin-chat-note" id="adminPendingStats"></p>
+      <div class="don-list" id="adminPendingList"></div>
+      <div class="admin-empty" id="adminPendingEmpty" hidden>
+        <strong style="font-family:var(--serif);font-size:20px;color:var(--green-deep);display:block;margin-bottom:4px">No pending payments</strong>
+        When a visitor completes a donation, it will wait here until you confirm and approve it.
+      </div>
+      <p class="admin-chat-note" id="adminPendingMsg" role="status"></p>
     </section>
     <h3 class="admin-don-title">Recorded donations</h3>
     <div class="don-list" id="adminList"></div>
@@ -1355,7 +1371,11 @@
     var found = null;
     loadDonations().forEach(function(d){ if(d.ref.toLowerCase() === v.toLowerCase()) found = d; });
     if(found){
-      refMsg.textContent = 'Thank you — we found your confirmed donation of ' + fmt(found.amount) + ' via ' + methodLabel(found.method) + ', recorded on ' + formatDate(found.date) + '. Reference: ' + found.ref + '.';
+      if(found.status === 'pending'){
+        refMsg.textContent = 'Thank you — we found your donation of ' + fmt(found.amount) + ' via ' + methodLabel(found.method) + ', recorded on ' + formatDate(found.date) + '. It is still pending confirmation — you will receive a confirmation email once our team confirms your payment. Reference: ' + found.ref + '.';
+      } else {
+        refMsg.textContent = 'Thank you — we found your confirmed donation of ' + fmt(found.amount) + ' via ' + methodLabel(found.method) + ', recorded on ' + formatDate(found.date) + '. Reference: ' + found.ref + '.';
+      }
       refMsg.classList.add('show','ok');
     } else {
       refMsg.textContent = 'We could not find reference “' + v + '” among the donations recorded in this browser. In this preview, only donations confirmed through the donation flow on this device can be checked here.';
@@ -1593,7 +1613,7 @@
       text.textContent = 'Secure card payments are live. If the checkout did not open, please try again — or give today by crypto or bank transfer by choosing “Another way to give” below.';
     } else if(kind === 'paypal'){
       title.textContent = 'PayPal is being set up';
-      text.textContent = 'PayPal giving is being set up and is not live yet, so no payment has been taken. You can still give today by crypto or bank transfer — choose “Another way to give” below.';
+      text.textContent = 'PayPal giving is being set up and is not live yet, so no payment has been taken. If you would like to give by PayPal, please kindly contact our coordinators through the customer chat support to request PayPal.';
     } else {
       title.textContent = 'Google Pay is being set up';
       text.textContent = 'Google Pay giving is being set up and is not live yet, so no payment has been taken. You can still give today by crypto or bank transfer — choose “Another way to give” below.';
@@ -1645,7 +1665,8 @@
             tx_ref: txRef,
             transaction_id: data.transaction_id || '',
             note: data.transaction_id ? ('Flutterwave transaction ID: ' + data.transaction_id) : '',
-            date: new Date().toISOString()
+            date: new Date().toISOString(),
+            status: 'pending'
           };
           var list = loadDonations();
           list.unshift(record);
@@ -1700,7 +1721,8 @@
       name: document.getElementById('donorName').value.trim(),
       email: donor.email,
       note: document.getElementById('donorNote').value.trim(),
-      date: new Date().toISOString()
+      date: new Date().toISOString(),
+      status: 'pending'
     };
     var list = loadDonations();
     list.unshift(record);
@@ -2077,6 +2099,16 @@
   var adminDonationSetup = document.getElementById('adminDonationSetup');
   var adminDonationTimer = null;
   var adminDonationSetupFailed = false;
+  var adminPendingList = document.getElementById('adminPendingList');
+  var adminPendingEmpty = document.getElementById('adminPendingEmpty');
+  var adminPendingStats = document.getElementById('adminPendingStats');
+  var adminPendingMsg = document.getElementById('adminPendingMsg');
+  /* A donation with no status was recorded before the approval flow
+     existed, so its receipt was already sent — treat it as approved.
+     Only status "pending" waits for the company to approve it. */
+  function donationStatus(d){
+    return (d && d.status === 'pending') ? 'pending' : 'approved';
+  }
   function renderServerDonations(list){
     if(!adminServerList) return;
     var total = 0;
@@ -2105,6 +2137,11 @@
       refSpan.textContent = d.ref;
       line2.appendChild(refSpan);
       line2.appendChild(document.createTextNode(' · ' + formatDate(d.date)));
+      var statusSpan = document.createElement('span');
+      statusSpan.className = 'don-status ' + donationStatus(d);
+      statusSpan.textContent = donationStatus(d) === 'pending' ? 'Pending' : 'Approved';
+      line2.appendChild(document.createTextNode(' · '));
+      line2.appendChild(statusSpan);
       meta.appendChild(line1);
       meta.appendChild(line2);
       if(d.note){
@@ -2116,6 +2153,74 @@
       item.appendChild(meta);
       adminServerList.appendChild(item);
     });
+    renderPendingDonations(list);
+  }
+  function renderPendingDonations(list){
+    if(!adminPendingList) return;
+    var pending = list.filter(function(d){ return donationStatus(d) === 'pending'; });
+    var total = 0;
+    pending.forEach(function(d){ total += Number(d.amount) || 0; });
+    if(adminPendingStats) adminPendingStats.textContent = pending.length ? (pending.length + (pending.length === 1 ? ' payment waiting · ' : ' payments waiting · ') + fmt(total) + ' total') : '';
+    if(adminPendingEmpty) adminPendingEmpty.hidden = pending.length ? true : false;
+    while(adminPendingList.firstChild) adminPendingList.removeChild(adminPendingList.firstChild);
+    pending.forEach(function(d){
+      var item = document.createElement('div');
+      item.className = 'don-item';
+      var amt = document.createElement('div');
+      amt.className = 'don-amount';
+      amt.textContent = fmt(Number(d.amount) || 0);
+      var meta = document.createElement('div');
+      meta.className = 'don-meta';
+      var line1 = document.createElement('div');
+      var strong = document.createElement('strong');
+      strong.textContent = methodLabel(d.method);
+      line1.appendChild(strong);
+      if(d.frequency) line1.appendChild(document.createTextNode(d.frequency === 'monthly' ? ' · Monthly' : ' · One-time'));
+      if(d.name) line1.appendChild(document.createTextNode(' · ' + d.name));
+      if(d.email) line1.appendChild(document.createTextNode(' · ' + d.email));
+      var line2 = document.createElement('div');
+      var refSpan = document.createElement('span');
+      refSpan.className = 'ref';
+      refSpan.textContent = d.ref;
+      line2.appendChild(refSpan);
+      line2.appendChild(document.createTextNode(' · ' + formatDate(d.date)));
+      meta.appendChild(line1);
+      meta.appendChild(line2);
+      if(d.note){
+        var line3 = document.createElement('div');
+        line3.textContent = 'Note: ' + d.note;
+        meta.appendChild(line3);
+      }
+      var approveBtn = document.createElement('button');
+      approveBtn.className = 'btn btn-green don-approve';
+      approveBtn.type = 'button';
+      approveBtn.textContent = 'Approve';
+      approveBtn.addEventListener('click', function(){ approveDonation(d.ref, approveBtn); });
+      item.appendChild(amt);
+      item.appendChild(meta);
+      item.appendChild(approveBtn);
+      adminPendingList.appendChild(item);
+    });
+  }
+  function approveDonation(ref, btn){
+    if(!ref) return;
+    if(btn) btn.disabled = true;
+    if(adminPendingMsg) adminPendingMsg.textContent = '';
+    fetch('/api/donations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'approve', ref: ref })
+    })
+      .then(function(res){ return res.json().then(function(data){ return { res: res, data: data }; }); })
+      .then(function(out){
+        if(!out.res.ok || !out.data || !out.data.ok) throw new Error('approve failed');
+        if(adminPendingMsg) adminPendingMsg.textContent = 'Approved — the donor will now receive their confirmation email. Reference: ' + ref + '.';
+        adminDonationRefresh();
+      })
+      .catch(function(){
+        if(adminPendingMsg) adminPendingMsg.textContent = 'Could not approve this payment just now — please try again.';
+        if(btn) btn.disabled = false;
+      });
   }
   function adminDonationRefresh(){
     if(!adminServerList) return;
