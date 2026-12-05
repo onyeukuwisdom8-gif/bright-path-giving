@@ -589,7 +589,7 @@
             <label for="customAmount">Your amount (USD)</label>
             <div class="custom-field">
               <span aria-hidden="true">$</span>
-              <input id="customAmount" type="number" inputmode="decimal" min="1" step="1" placeholder="e.g. 75" />
+              <input id="customAmount" type="number" inputmode="decimal" min="50" step="1" placeholder="e.g. 75" />
             </div>
           </div>
           <p class="error" id="amountError" role="alert"></p>
@@ -835,7 +835,7 @@
         <label for="fCustomAmount">Your amount (USD)</label>
         <div class="custom-field">
           <span aria-hidden="true">$</span>
-          <input id="fCustomAmount" type="number" inputmode="decimal" min="1" step="1" placeholder="e.g. 75" />
+          <input id="fCustomAmount" type="number" inputmode="decimal" min="50" step="1" placeholder="e.g. 75" />
         </div>
       </div>
       <p class="error" id="fAmountError" role="alert"></p>
@@ -849,13 +849,13 @@
       <h3>Become a monthly supporter</h3>
       <p class="sub">A steady monthly gift helps us plan ahead — meals, bedding and safe nights, month after month. Would you like to turn your gift into monthly support instead?</p>
       <div class="method-list" role="group" aria-label="Monthly supporter options">
-        <button type="button" class="method-btn upsell-btn" data-monthly="10">
+        <button type="button" class="method-btn upsell-btn" data-monthly="50">
           <span class="m-radio" aria-hidden="true"></span>
-          <span><strong>Donate $10/month</strong><span class="m-desc">Steady support that covers everyday essentials, every month.</span></span>
+          <span><strong>Donate $50/month</strong><span class="m-desc">Steady support that covers everyday essentials, every month.</span></span>
         </button>
-        <button type="button" class="method-btn upsell-btn" data-monthly="5">
+        <button type="button" class="method-btn upsell-btn" data-monthly="100">
           <span class="m-radio" aria-hidden="true"></span>
-          <span><strong>Donate $5/month</strong><span class="m-desc">A smaller monthly gift that still makes a real difference.</span></span>
+          <span><strong>Donate $100/month</strong><span class="m-desc">A bigger monthly gift that goes further, every month.</span></span>
         </button>
         <button type="button" class="method-btn upsell-btn" data-monthly="0">
           <span class="m-radio" aria-hidden="true"></span>
@@ -870,7 +870,7 @@
     <!-- Step 3: donor details -->
     <div class="flow-pane" data-pane="3" data-stepnum="2" hidden>
       <h3>Enter your details</h3>
-      <p class="flow-total">Your gift: <strong id="detailsTotal">$25.00</strong> <span id="detailsFreq">· one-time</span></p>
+      <p class="flow-total">Your gift: <strong id="detailsTotal">$50.00</strong> <span id="detailsFreq">· one-time</span></p>
       <div class="name-grid">
         <div class="flow-field">
           <label for="firstName">First name</label>
@@ -950,9 +950,9 @@
       </label>
 
       <div class="pay-summary" aria-live="polite">
-        <div><span id="sumGiftLabel">Your gift</span><span id="sumGift">$25.00</span></div>
+        <div><span id="sumGiftLabel">Your gift</span><span id="sumGift">$50.00</span></div>
         <div id="sumFeeRow" hidden><span>Transaction costs</span><span id="sumFee">$0.00</span></div>
-        <div class="tot"><span>Total</span><strong id="sumTotal">$25.00</strong></div>
+        <div class="tot"><span>Total</span><strong id="sumTotal">$50.00</strong></div>
       </div>
       <p class="error" id="methodError" role="alert"></p>
       <div class="flow-nav">
@@ -977,7 +977,7 @@
     <!-- Step 6: payment instructions (crypto / bank transfer) -->
     <div class="flow-pane" data-pane="6" data-stepnum="3" hidden>
       <h3>Payment instructions</h3>
-      <p class="flow-total">Donation total: <strong id="flowTotal3">$25.00</strong> · <span id="flowMethod3">Crypto</span></p>
+      <p class="flow-total">Donation total: <strong id="flowTotal3">$50.00</strong> · <span id="flowMethod3">Crypto</span></p>
 
       <div id="cryptoInstructions">
         <p class="sub">Send your gift to one of the wallet addresses below, then come back here and confirm on the next step.</p>
@@ -1008,7 +1008,7 @@
       <h3>Confirm your donation</h3>
       <p class="sub">If you have completed your payment, confirm it below so we can record it and thank you properly.</p>
       <dl class="flow-summary">
-        <div><dt>Amount</dt><dd id="sumAmount">$25.00</dd></div>
+        <div><dt>Amount</dt><dd id="sumAmount">$50.00</dd></div>
         <div><dt>Frequency</dt><dd id="sumFreq">One-time</dd></div>
         <div><dt>Payment method</dt><dd id="sumMethod">Crypto</dd></div>
       </dl>
@@ -1221,8 +1221,8 @@
   splash.addEventListener('click', function(e){ if(e.target === splash) dismissSplash(); });
 
   /* ---------- Giving: frequency, amounts, donor state ---------- */
-  var PRESETS = { once: [25, 55, 120, 300, 500, 1000], monthly: [5, 10, 35, 60, 130, 300] };
-  var give = { frequency: 'once', amount: 25 };
+  var PRESETS = { once: [50, 100, 250, 500, 750, 1000], monthly: [50, 100, 150, 200, 250, 300] };
+  var give = { frequency: 'once', amount: 50 };
   var donor = { firstName: '', lastName: '', email: '', phone: '', org: false };
   var coverCosts = false;
 
@@ -1327,7 +1327,7 @@
   function validAmount(picker){
     var s = picker.getState();
     if(s.amount === null){ picker.showError('Please choose or enter an amount first.'); return null; }
-    if(s.amount < 1){ picker.showError('Please enter an amount of at least $1.'); return null; }
+    if(s.amount < 50){ picker.showError('Please enter an amount of at least $50.'); return null; }
     picker.clearError();
     return s;
   }
