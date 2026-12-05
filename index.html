@@ -1083,7 +1083,7 @@
       </div>
       <button class="btn btn-outline-green" id="closeAdmin" type="button">Close admin</button>
     </div>
-    <p class="admin-note">This panel shows the donations and confirmations recorded <strong>in this browser</strong> (preview). Confirmations are stored only on this device — they are not sent to a server, and clearing the browser's site data will remove them.</p>
+    <p class="admin-note">The <strong>Donation record</strong> below is the live list from the server — every donation from every visitor, as it happens. The <strong>Recorded donations</strong> list further down shows only the confirmations recorded in this browser.</p>
     <div class="admin-stats">
       <div class="stat-card">
         <div class="num" id="adminTotal">$0.00</div>
@@ -1138,6 +1138,20 @@
           <button class="btn btn-green" id="adminChatSend" type="button">Send reply</button>
         </div>
         <p class="admin-chat-err" id="adminChatErr" role="alert">Reply could not be sent — please try again.</p>
+      </div>
+    </section>
+    <section class="admin-chat" aria-labelledby="adminDonationRecordTitle">
+      <h3 class="admin-don-title" id="adminDonationRecordTitle">Donation record</h3>
+      <p class="admin-chat-note">The current list of all donations from every visitor, stored on the server as they happen. Card payments, crypto and bank transfer confirmations all appear here.</p>
+      <p class="admin-chat-setup" id="adminDonationSetup" hidden>Donation records are being set up — please check back shortly.</p>
+      <div class="admin-chat-actions">
+        <button class="btn btn-outline-green" id="adminDonationRefresh" type="button">Refresh</button>
+      </div>
+      <p class="admin-chat-note" id="adminDonationStats"></p>
+      <div class="don-list" id="adminServerList"></div>
+      <div class="admin-empty" id="adminServerEmpty" hidden>
+        <strong style="font-family:var(--serif);font-size:20px;color:var(--green-deep);display:block;margin-bottom:4px">No donations recorded yet</strong>
+        When a visitor completes a donation, it will appear here with its amount, payment method, reference and date.
       </div>
     </section>
     <h3 class="admin-don-title">Recorded donations</h3>
@@ -1360,6 +1374,22 @@
   }
   function saveDonations(list){
     try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch(e){}
+  }
+
+  /* ---------- Donation records (server, all visitors) ---------- */
+  /* Sends one donation record to the server so the admin panel's
+     Donation record list shows every donation, not just the ones
+     recorded in this browser. Fire-and-forget: it never blocks the
+     donor and never fails the donation if the server is unavailable. */
+  function postDonationRecord(record){
+    try {
+      fetch('/api/donations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(record),
+        keepalive: true
+      }).catch(function(){});
+    } catch(e){}
   }
 
   /* ---------- Crypto wallet addresses (site owner, this browser) ---------- */
@@ -1620,6 +1650,7 @@
           var list = loadDonations();
           list.unshift(record);
           saveDonations(list);
+          postDonationRecord(record);
           document.getElementById('tyRef').textContent = record.ref;
           document.getElementById('tySummary').textContent = fmt(record.amount) + (record.frequency === 'monthly' ? ' / month' : '') + ' via Card (Flutterwave) · ' + formatDate(record.date);
           setStep(8);
@@ -1674,6 +1705,7 @@
     var list = loadDonations();
     list.unshift(record);
     saveDonations(list);
+    postDonationRecord(record);
     document.getElementById('tyRef').textContent = record.ref;
     document.getElementById('tySummary').textContent = fmt(record.amount) + (record.frequency === 'monthly' ? ' / month' : '') + ' via ' + methodLabel(record.method) + ' · ' + formatDate(record.date);
     setStep(8);
@@ -1841,12 +1873,14 @@
     hideWalletMsg();
     adminPanel.hidden = false;
     startAdminChat();
+    startAdminDonations();
     document.body.style.overflow = 'hidden';
   }
   function closeAdmin(){
     adminUnlocked = false;
     adminPanel.hidden = true;
     stopAdminChat();
+    stopAdminDonations();
     adminChatOpenId = null;
     var chatViewEl = document.getElementById('adminChatView');
     if(chatViewEl) chatViewEl.hidden = true;
@@ -2032,6 +2066,87 @@
   function stopAdminChat(){
     if(adminChatTimer){ clearInterval(adminChatTimer); adminChatTimer = null; }
   }
+
+  /* ---------- Admin donation record (server list, all visitors) ----------
+     Fetches the live donation list from /api/donations (KV-backed) and
+     renders it in the Donation record section. Polls only while the
+     admin panel is open. All text is inserted via textContent. */
+  var adminServerList = document.getElementById('adminServerList');
+  var adminServerEmpty = document.getElementById('adminServerEmpty');
+  var adminDonationStats = document.getElementById('adminDonationStats');
+  var adminDonationSetup = document.getElementById('adminDonationSetup');
+  var adminDonationTimer = null;
+  var adminDonationSetupFailed = false;
+  function renderServerDonations(list){
+    if(!adminServerList) return;
+    var total = 0;
+    list.forEach(function(d){ total += Number(d.amount) || 0; });
+    if(adminDonationStats) adminDonationStats.textContent = list.length + (list.length === 1 ? ' donation · ' : ' donations · ') + fmt(total) + ' total';
+    adminServerEmpty.hidden = list.length ? true : false;
+    while(adminServerList.firstChild) adminServerList.removeChild(adminServerList.firstChild);
+    list.forEach(function(d){
+      var item = document.createElement('div');
+      item.className = 'don-item';
+      var amt = document.createElement('div');
+      amt.className = 'don-amount';
+      amt.textContent = fmt(Number(d.amount) || 0);
+      var meta = document.createElement('div');
+      meta.className = 'don-meta';
+      var line1 = document.createElement('div');
+      var strong = document.createElement('strong');
+      strong.textContent = methodLabel(d.method);
+      line1.appendChild(strong);
+      if(d.frequency) line1.appendChild(document.createTextNode(d.frequency === 'monthly' ? ' · Monthly' : ' · One-time'));
+      if(d.name) line1.appendChild(document.createTextNode(' · ' + d.name));
+      if(d.email) line1.appendChild(document.createTextNode(' · ' + d.email));
+      var line2 = document.createElement('div');
+      var refSpan = document.createElement('span');
+      refSpan.className = 'ref';
+      refSpan.textContent = d.ref;
+      line2.appendChild(refSpan);
+      line2.appendChild(document.createTextNode(' · ' + formatDate(d.date)));
+      meta.appendChild(line1);
+      meta.appendChild(line2);
+      if(d.note){
+        var line3 = document.createElement('div');
+        line3.textContent = 'Note: ' + d.note;
+        meta.appendChild(line3);
+      }
+      item.appendChild(amt);
+      item.appendChild(meta);
+      adminServerList.appendChild(item);
+    });
+  }
+  function adminDonationRefresh(){
+    if(!adminServerList) return;
+    fetch('/api/donations?admin=1')
+      .then(function(res){ if(!res.ok) throw new Error('donations unavailable'); return res.json(); })
+      .then(function(data){
+        if(!data || !data.ok || !Array.isArray(data.donations)) throw new Error('donations unavailable');
+        if(adminDonationSetup) adminDonationSetup.hidden = true;
+        renderServerDonations(data.donations);
+      })
+      .catch(function(){
+        if(adminDonationSetup){
+          adminDonationSetup.hidden = false;
+          adminDonationSetupFailed = true;
+        }
+      });
+  }
+  function startAdminDonations(){
+    if(adminDonationSetupFailed) return;
+    if(adminDonationTimer) return;
+    adminDonationRefresh();
+    adminDonationTimer = setInterval(function(){
+      if(adminPanel.hidden){ stopAdminDonations(); return; }
+      adminDonationRefresh();
+    }, 10000);
+  }
+  function stopAdminDonations(){
+    if(adminDonationTimer){ clearInterval(adminDonationTimer); adminDonationTimer = null; }
+  }
+  var adminDonationRefreshBtn = document.getElementById('adminDonationRefresh');
+  if(adminDonationRefreshBtn) adminDonationRefreshBtn.addEventListener('click', adminDonationRefresh);
   function adminChatSendReply(){
     if(!adminChatOpenId) return;
     var text = adminChatReply ? adminChatReply.value.trim() : '';
