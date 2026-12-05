@@ -10,6 +10,8 @@
      Called by the donation flow after a card payment succeeds or after
      a crypto / bank transfer is confirmed. Fire-and-forget: the flow
      never waits on it and never fails the donor if it is unavailable.
+     After storing, it also sends the donor an automatic email receipt
+     via Resend (when RESEND_API_KEY is set on the Pages project).
    GET /api/donations?admin=1
      Returns { donations: [ { ref, amount, method, frequency, name,
      email, note, tx_ref, transaction_id, date } ] } most-recent first,
@@ -17,6 +19,89 @@
 */
 
 const MAX_RECORDS_INDEX = 500;
+
+/* Automatic email receipt (Resend). Set RESEND_API_KEY on the Pages
+   project and verify the sender domain in Resend first. If the key is
+   not set, receipts are skipped and the donation still records. */
+const RESEND_API = "https://api.resend.com/emails";
+
+function money(n) {
+  return "$" + Number(n || 0).toFixed(2);
+}
+
+function receiptHtml(record) {
+  const name = record.name || "Friend";
+  const freq = record.frequency === "monthly" ? "Monthly gift" : "One-time gift";
+  const date = record.date ? new Date(record.date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : "";
+  return (
+    "<div style=\"font-family:Georgia,serif;color:#1c2b21;max-width:560px;margin:0 auto;padding:24px\">" +
+    "<h1 style=\"font-size:26px;margin:0 0 8px\">Thank you, " + escapeHtml(name) + ".</h1>" +
+    "<p style=\"font-size:16px;line-height:1.6\">Your gift to Bright Path Giving means the world to the children and families we care for. Here is your receipt.</p>" +
+    "<table style=\"width:100%;border-collapse:collapse;margin:20px 0;font-size:15px\">" +
+    "<tr><td style=\"padding:8px 0;border-bottom:1px solid #e5e0d5;color:#5c6b5f\">Amount</td><td style=\"padding:8px 0;border-bottom:1px solid #e5e0d5;text-align:right\"><strong>" + money(record.amount) + (record.frequency === "monthly" ? " / month" : "") + "</strong></td></tr>" +
+    "<tr><td style=\"padding:8px 0;border-bottom:1px solid #e5e0d5;color:#5c6b5f\">Type</td><td style=\"padding:8px 0;border-bottom:1px solid #e5e0d5;text-align:right\">" + escapeHtml(freq) + "</td></tr>" +
+    "<tr><td style=\"padding:8px 0;border-bottom:1px solid #e5e0d5;color:#5c6b5f\">Payment method</td><td style=\"padding:8px 0;border-bottom:1px solid #e5e0d5;text-align:right\">" + escapeHtml(record.method) + "</td></tr>" +
+    "<tr><td style=\"padding:8px 0;border-bottom:1px solid #e5e0d5;color:#5c6b5f\">Reference</td><td style=\"padding:8px 0;border-bottom:1px solid #e5e0d5;text-align:right\">" + escapeHtml(record.ref) + "</td></tr>" +
+    "<tr><td style=\"padding:8px 0;border-bottom:1px solid #e5e0d5;color:#5c6b5f\">Date</td><td style=\"padding:8px 0;border-bottom:1px solid #e5e0d5;text-align:right\">" + escapeHtml(date) + "</td></tr>" +
+    "</table>" +
+    "<p style=\"font-size:15px;line-height:1.6\">If anything looks wrong, or you would like to change or cancel a monthly gift, just reply to this email and we will put it right.</p>" +
+    "<p style=\"font-size:15px;line-height:1.6\">With gratitude,<br><strong>Bright Path Giving</strong><br><a href=\"https://www.brightpathgiving.site\" style=\"color:#173d2b\">www.brightpathgiving.site</a></p>" +
+    "</div>"
+  );
+}
+
+function receiptText(record) {
+  const name = record.name || "Friend";
+  const freq = record.frequency === "monthly" ? "Monthly gift" : "One-time gift";
+  const date = record.date ? new Date(record.date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : "";
+  return (
+    "Thank you, " + name + ".\n\n" +
+    "Your gift to Bright Path Giving means the world to the children and families we care for. Here is your receipt.\n\n" +
+    "Amount: " + money(record.amount) + (record.frequency === "monthly" ? " / month" : "") + "\n" +
+    "Type: " + freq + "\n" +
+    "Payment method: " + record.method + "\n" +
+    "Reference: " + record.ref + "\n" +
+    "Date: " + date + "\n\n" +
+    "If anything looks wrong, or you would like to change or cancel a monthly gift, just reply to this email and we will put it right.\n\n" +
+    "With gratitude,\nBright Path Giving\nhttps://www.brightpathgiving.site"
+  );
+}
+
+function escapeHtml(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+async function sendReceiptEmail(env, record) {
+  const apiKey = env.RESEND_API_KEY;
+  if (!apiKey || !record.email) return;
+  const from = env.RESEND_FROM || "Bright Path Giving <donations@brightpathgiving.site>";
+  try {
+    const res = await fetch(RESEND_API, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + apiKey,
+      },
+      body: JSON.stringify({
+        from,
+        to: record.email,
+        subject: "Thank you for your gift to Bright Path Giving",
+        html: receiptHtml(record),
+        text: receiptText(record),
+      }),
+    });
+    if (!res.ok) {
+      // Receipt failed; the donation itself is already recorded.
+      console.error("receipt email failed", res.status);
+    }
+  } catch (e) {
+    console.error("receipt email error", e);
+  }
+}
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -83,6 +168,14 @@ export async function onRequest(context) {
     index.unshift(record);
     index = index.slice(0, MAX_RECORDS_INDEX);
     await kv.put("donations:index", JSON.stringify(index));
+
+    // Send the donor an automatic email receipt (skipped silently
+    // when RESEND_API_KEY is not set on the project).
+    if (context.waitUntil) {
+      context.waitUntil(sendReceiptEmail(env, record));
+    } else {
+      sendReceiptEmail(env, record);
+    }
 
     return json({ ok: true, ref });
   }
