@@ -589,7 +589,6 @@
           </div>
           <p class="error" id="amountError" role="alert"></p>
           <button class="btn btn-green" id="continueBtn" type="button">Donate &amp; Support</button>
-          <p class="preview-note">Card payments are being set up securely and are not live yet — no card is charged on this page. Gifts by crypto or bank transfer can be made today.</p>
         </div>
 
         <div>
@@ -963,10 +962,10 @@
 
     <!-- Step 5: online payments being set up -->
     <div class="flow-pane" data-pane="5" data-stepnum="3" hidden>
-      <h3 id="setupTitle">Card payments are being set up</h3>
+      <h3 id="setupTitle">PayPal is being set up</h3>
       <div class="setup-box">
         <strong>No charge has been made</strong>
-        <p id="setupText">Secure card payments are being set up with our payment provider and are not live yet, so nothing has been charged. You can still give today by crypto or bank transfer — choose “Another way to give” below.</p>
+        <p id="setupText">PayPal giving is being set up and is not live yet, so no payment has been taken. You can still give today by crypto or bank transfer — choose “Another way to give” below.</p>
       </div>
       <div class="flow-nav">
         <button class="btn btn-outline-green" id="setupAnother" type="button">Another way to give</button>
@@ -1564,8 +1563,8 @@
     var title = document.getElementById('setupTitle');
     var text = document.getElementById('setupText');
     if(kind === 'card'){
-      title.textContent = 'Card payments are being set up';
-      text.textContent = 'Secure card payments are being set up with our payment provider and are not live yet, so no charge has been made to your card. You can still give today by crypto or bank transfer — choose “Another way to give” below.';
+      title.textContent = 'Card payments are live';
+      text.textContent = 'Secure card payments are live. If the checkout did not open, please try again — or give today by crypto or bank transfer by choosing “Another way to give” below.';
     } else if(kind === 'paypal'){
       title.textContent = 'PayPal is being set up';
       text.textContent = 'PayPal giving is being set up and is not live yet, so no payment has been taken. You can still give today by crypto or bank transfer — choose “Another way to give” below.';
