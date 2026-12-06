@@ -965,8 +965,8 @@
     <div class="flow-pane" data-pane="5" data-stepnum="3" hidden>
       <h3 id="setupTitle">PayPal is being set up</h3>
       <div class="setup-box">
-        <strong>No charge has been made</strong>
-        <p id="setupText">PayPal giving is being set up and is not live yet, so no payment has been taken. If you would like to give by PayPal, please kindly contact our coordinators through the customer chat support to request PayPal.</p>
+        <strong id="setupNote">No charge has been made</strong>
+        <p id="setupText">If you would like to give by PayPal, please kindly contact our coordinators through the customer chat support to request PayPal.</p>
       </div>
       <div class="flow-nav">
         <button class="btn btn-outline-green" id="setupAnother" type="button">Another way to give</button>
@@ -1607,14 +1607,21 @@
 
   function showSetup(kind){
     var title = document.getElementById('setupTitle');
+    var note = document.getElementById('setupNote');
     var text = document.getElementById('setupText');
     if(kind === 'card'){
+      title.style.display = '';
+      if(note) note.style.display = '';
       title.textContent = 'Card payments are live';
       text.textContent = 'Secure card payments are live. If the checkout did not open, please try again — or give today by crypto or bank transfer by choosing “Another way to give” below.';
     } else if(kind === 'paypal'){
-      title.textContent = 'PayPal is being set up';
-      text.textContent = 'PayPal giving is being set up and is not live yet, so no payment has been taken. If you would like to give by PayPal, please kindly contact our coordinators through the customer chat support to request PayPal.';
+      /* PayPal shows only the contact instruction — no title, no "No charge" note, no setup sentence. */
+      title.style.display = 'none';
+      if(note) note.style.display = 'none';
+      text.textContent = 'If you would like to give by PayPal, please kindly contact our coordinators through the customer chat support to request PayPal.';
     } else {
+      title.style.display = '';
+      if(note) note.style.display = '';
       title.textContent = 'Google Pay is being set up';
       text.textContent = 'Google Pay giving is being set up and is not live yet, so no payment has been taken. You can still give today by crypto or bank transfer — choose “Another way to give” below.';
     }
