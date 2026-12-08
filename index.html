@@ -913,10 +913,6 @@
           <span class="m-radio" aria-hidden="true"></span>
           <span><strong>PayPal</strong><span class="m-desc">Give through your PayPal account.</span></span>
         </button>
-        <button type="button" class="method-btn" data-method="googlepay" aria-pressed="false">
-          <span class="m-radio" aria-hidden="true"></span>
-          <span><strong>Google Pay</strong><span class="m-desc">Give quickly with Google Pay.</span></span>
-        </button>
         <button type="button" class="method-btn" data-method="bank" aria-pressed="false">
           <span class="m-radio" aria-hidden="true"></span>
           <span><strong>Bank transfer</strong><span class="m-desc">Send directly using verified bank details.</span></span>
@@ -1450,7 +1446,6 @@
     if(m === 'card') return 'Credit card';
     if(m === 'crypto') return 'Crypto';
     if(m === 'paypal') return 'PayPal';
-    if(m === 'googlepay') return 'Google Pay';
     if(m === 'bank') return 'Bank transfer';
     return m || '';
   }
@@ -1619,11 +1614,6 @@
       title.style.display = 'none';
       if(note) note.style.display = 'none';
       text.textContent = 'If you would like to give by PayPal, please kindly contact our coordinators through the customer chat support to request PayPal.';
-    } else {
-      title.style.display = '';
-      if(note) note.style.display = '';
-      title.textContent = 'Google Pay is being set up';
-      text.textContent = 'Google Pay giving is being set up and is not live yet, so no payment has been taken. You can still give today by crypto or bank transfer — choose “Another way to give” below.';
     }
     setStep(5);
   }
@@ -1707,7 +1697,7 @@
       startFlutterwaveCheckout();
       return;
     }
-    if(flowMethod === 'paypal' || flowMethod === 'googlepay'){ showSetup(flowMethod); return; }
+    if(flowMethod === 'paypal'){ showSetup(flowMethod); return; }
     setStep(6);
   });
   document.getElementById('setupAnother').addEventListener('click', function(){ setStep(4); });
