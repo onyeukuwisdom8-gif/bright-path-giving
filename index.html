@@ -1162,6 +1162,33 @@
       </div>
       <p class="admin-chat-note" id="adminPendingMsg" role="status"></p>
     </section>
+    <h3 class="admin-don-title">Send update email</h3>
+    <p class="admin-chat-note">Send an update to registered donor emails using the same email system as donation receipts. Send a test to yourself first.</p>
+    <div class="admin-field">
+      <label for="updateRecipient">Send to</label>
+      <select id="updateRecipient">
+        <option value="all">All registered emails</option>
+      </select>
+    </div>
+    <div class="admin-field">
+      <label for="updateSubject">Subject</label>
+      <input id="updateSubject" type="text" placeholder="Update from Bright Path Giving" autocomplete="off" />
+    </div>
+    <div class="admin-field">
+      <label for="updateMessage">Message</label>
+      <textarea id="updateMessage" rows="7" placeholder="Write your update here..." style="width:100%;padding:12px;border-radius:10px;border:1px solid #d8d2c4;font:inherit"></textarea>
+    </div>
+    <div class="admin-field">
+      <label for="updateAdminPassword">Admin password</label>
+      <input id="updateAdminPassword" type="password" placeholder="Your admin password" autocomplete="current-password" />
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+      <button class="btn btn-outline-green" id="updatePreviewBtn" type="button">Preview</button>
+      <button class="btn btn-green" id="updateSendBtn" type="button">Send update</button>
+    </div>
+    <div id="updatePreview" hidden style="border:1px solid #e5e0d5;border-radius:12px;padding:16px;margin:12px 0;background:#fff"></div>
+    <p class="admin-chat-note" id="updateStatus" role="status"></p>
+
     <h3 class="admin-don-title">Recorded donations</h3>
     <div class="don-list" id="adminList"></div>
     <div class="admin-empty" id="adminEmpty">
@@ -2553,6 +2580,44 @@
 
   poll();
   setInterval(poll, 5000);
+})();
+</script>
+<script>
+(function(){
+  var recipient=document.getElementById('updateRecipient');
+  var subject=document.getElementById('updateSubject');
+  var message=document.getElementById('updateMessage');
+  var password=document.getElementById('updateAdminPassword');
+  var preview=document.getElementById('updatePreview');
+  var status=document.getElementById('updateStatus');
+  if(!recipient||!subject||!message||!password) return;
+  function esc(t){return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  function loadRecipients(){
+    fetch('/api/donations?admin=1').then(function(r){return r.json();}).then(function(d){
+      var seen={}, emails=[];
+      (d.donations||[]).forEach(function(x){var e=String(x.email||'').trim().toLowerCase(); if(e&&!seen[e]){seen[e]=1;emails.push(e);}});
+      var current=recipient.value;
+      recipient.innerHTML='<option value="all">All registered emails ('+emails.length+')</option>'+emails.map(function(e){return '<option value="'+esc(e)+'">'+esc(e)+'</option>';}).join('');
+      recipient.value=current||'all';
+    }).catch(function(){});
+  }
+  recipient.addEventListener('focus',loadRecipients);
+  loadRecipients();
+  document.getElementById('updatePreviewBtn').addEventListener('click',function(){
+    preview.hidden=false;
+    preview.innerHTML='<strong>'+esc(subject.value||'No subject')+'</strong><p style="white-space:pre-wrap;line-height:1.6">'+esc(message.value||'No message')+'</p><p>With gratitude,<br><strong>Bright Path Giving</strong></p>';
+  });
+  document.getElementById('updateSendBtn').addEventListener('click',function(){
+    if(!subject.value.trim()||!message.value.trim()||!password.value){status.textContent='Write the subject, message and admin password first.';return;}
+    if(!window.confirm('Send this update email now?')) return;
+    status.textContent='Sending...';
+    fetch('/api/update-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({adminPassword:password.value,subject:subject.value,message:message.value,recipient:recipient.value})})
+      .then(function(r){return r.json().then(function(d){return {status:r.status,data:d};});})
+      .then(function(x){
+        if(x.data&&x.data.sent){status.textContent='Sent to '+x.data.sent+' email(s).'+(x.data.failed?' '+x.data.failed+' failed.':'');}
+        else{status.textContent='Not sent: '+((x.data&&x.data.error)||('error '+x.status));}
+      }).catch(function(){status.textContent='Not sent. Please check your connection and try again.';});
+  });
 })();
 </script>
 </body>
