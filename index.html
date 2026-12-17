@@ -485,6 +485,15 @@
   .chat-fab{position:fixed;right:18px;bottom:18px;z-index:60;width:58px;height:58px;border-radius:50%;border:0;background:var(--green);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px rgba(16,41,29,.35)}
   .chat-fab:hover{background:var(--peach-deep)}
 </style>
+<style>
+.admin-nav{display:flex;gap:8px;overflow-x:auto;padding:12px 0;position:sticky;top:0;background:inherit;z-index:5}
+.admin-nav button{white-space:nowrap;border:1px solid #173d2b;background:#fff;color:#173d2b;border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer}
+.admin-nav button.active{background:#173d2b;color:#fff}
+.admin-field{display:block;margin:14px 0}.admin-field label{display:block;margin-bottom:6px;font-weight:700}
+.admin-field input,.admin-field select,.admin-field textarea{width:100%!important;box-sizing:border-box;padding:13px;border:1px solid #d8d2c4;border-radius:10px;font:inherit;background:#fff}
+.admin-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+.admin-summary .card{background:#173d2b;color:#fff;border-radius:14px;padding:16px}.admin-summary .card b{font-size:24px;display:block}.admin-summary .card span{opacity:.85;font-size:13px}
+</style>
 </head>
 <body>
 
@@ -2694,6 +2703,75 @@
         }).catch(function(){st.textContent='Not sent. Check your connection.';});
     });
   }
+})();
+</script>
+<script>
+(function(){
+  var panel=document.getElementById('adminPanel'); if(!panel) return;
+  var inner=panel.querySelector('.admin-in'); if(!inner) return;
+  // Hide confusing browser-only recorded donations section
+  var heads=[].slice.call(inner.querySelectorAll('h3'));
+  heads.forEach(function(h){
+    if(h.textContent.trim()==='Recorded donations'){
+      var n=h; while(n){var next=n.nextElementSibling; n.style.display='none'; if(next && next.classList.contains('admin-actions')){next.style.display='none';break;} n=next;}
+    }
+  });
+  var note=inner.querySelector('.admin-note');
+  if(note) note.innerHTML='Live admin dashboard. Donations, pending payments, messages, sent emails and replies are saved on the server.';
+  // Summary cards
+  var summary=document.createElement('div'); summary.className='admin-summary';
+  summary.innerHTML='<div class="card"><b id="sumDonations">-</b><span>Donations</span></div><div class="card"><b id="sumPending">-</b><span>Pending payments</span></div><div class="card"><b id="sumTotal">-</b><span>Total recorded</span></div><div class="card"><b id="sumDonors">-</b><span>Registered emails</span></div>';
+  var stats=inner.querySelector('.admin-stats'); if(stats){stats.style.display='none'; stats.after(summary);}
+  fetch('/api/donations?admin=1').then(function(r){return r.json();}).then(function(d){
+    var list=(d&&d.donations)||[];
+    var pending=list.filter(function(x){return x.status==='pending';}).length;
+    var total=list.reduce(function(a,x){return a+(Number(x.amount)||0);},0);
+    var emails={}; list.forEach(function(x){if(x.email)emails[String(x.email).toLowerCase()]=1;});
+    document.getElementById('sumDonations').textContent=list.length;
+    document.getElementById('sumPending').textContent=pending;
+    document.getElementById('sumTotal').textContent='$'+total.toLocaleString(undefined,{maximumFractionDigits:2});
+    document.getElementById('sumDonors').textContent=Object.keys(emails).length;
+  }).catch(function(){});
+  // Group sections into dashboard pages
+  function sectionByTitle(title){
+    var h=heads.filter(function(x){return x.textContent.trim()===title;})[0];
+    if(!h) return null;
+    if(h.closest('section')) return h.closest('section');
+    var wrap=document.createElement('section'); wrap.className='admin-page';
+    h.parentNode.insertBefore(wrap,h);
+    var n=h;
+    while(n){
+      var next=n.nextElementSibling;
+      wrap.appendChild(n);
+      if(!next) break;
+      if(next.tagName==='H3' || next.tagName==='SECTION') break;
+      n=next;
+    }
+    return wrap;
+  }
+  var pages={
+    'Overview':null,
+    'Donations':sectionByTitle('Donation record'),
+    'Pending':sectionByTitle('Pending payments'),
+    'Messages':sectionByTitle('Messages'),
+    'Send email':sectionByTitle('Send update email'),
+    'Email history':sectionByTitle('Sent email history'),
+    'Replies':sectionByTitle('Email replies'),
+    'Wallets':sectionByTitle('Crypto wallet addresses')
+  };
+  var nav=document.createElement('div'); nav.className='admin-nav';
+  Object.keys(pages).forEach(function(name){
+    var b=document.createElement('button'); b.type='button'; b.textContent=name;
+    b.addEventListener('click',function(){
+      [].forEach.call(nav.children,function(x){x.classList.remove('active');}); b.classList.add('active');
+      Object.keys(pages).forEach(function(k){ if(pages[k]) pages[k].style.display=(name==='Overview'||k===name)?'':'none'; });
+      summary.style.display=(name==='Overview')?'grid':'none';
+      panel.scrollTop=0;
+    });
+    nav.appendChild(b);
+  });
+  summary.after(nav);
+  nav.children[0].classList.add('active');
 })();
 </script>
 </body>
