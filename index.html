@@ -1188,6 +1188,16 @@
     </div>
     <div id="updatePreview" hidden style="border:1px solid #e5e0d5;border-radius:12px;padding:16px;margin:12px 0;background:#fff"></div>
     <p class="admin-chat-note" id="updateStatus" role="status"></p>
+    <h3 class="admin-don-title">Sent email history</h3>
+    <p class="admin-chat-note">Every update email you send is saved here, with who it went to and whether it was sent.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+      <button class="btn btn-outline-green" id="emailHistoryBtn" type="button">Load email history and replies</button>
+    </div>
+    <div id="emailHistoryList"></div>
+    <h3 class="admin-don-title">Email replies</h3>
+    <p class="admin-chat-note">When a donor taps Reply in your email and writes back, their reply appears here.</p>
+    <div id="emailRepliesList"></div>
+
 
     <h3 class="admin-don-title">Recorded donations</h3>
     <div class="don-list" id="adminList"></div>
@@ -2618,6 +2628,72 @@
         else{status.textContent='Not sent: '+((x.data&&x.data.error)||('error '+x.status));}
       }).catch(function(){status.textContent='Not sent. Please check your connection and try again.';});
   });
+})();
+</script>
+<script>
+(function(){
+  function esc(t){return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  function when(iso){try{return new Date(iso).toLocaleString();}catch(e){return iso||'';}}
+  var btn=document.getElementById('emailHistoryBtn');
+  if(btn){
+    btn.addEventListener('click',function(){
+      var pw=document.getElementById('updateAdminPassword');
+      var list=document.getElementById('emailHistoryList');
+      var replies=document.getElementById('emailRepliesList');
+      if(!pw||!pw.value){list.innerHTML='<p class="admin-chat-note">Enter your admin password above first.</p>';return;}
+      list.innerHTML='<p class="admin-chat-note">Loading...</p>';
+      fetch('/api/update-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'history',adminPassword:pw.value,subject:'history',message:'history'})})
+        .then(function(r){return r.json();})
+        .then(function(d){
+          if(!d.ok){list.innerHTML='<p class="admin-chat-note">Could not load: '+esc(d.error||'error')+'</p>';return;}
+          if(!d.history.length){list.innerHTML='<p class="admin-chat-note">No update emails sent yet.</p>';}
+          else{
+            list.innerHTML=d.history.map(function(h){
+              return '<div style="border:1px solid #e5e0d5;border-radius:12px;padding:14px;margin:10px 0;background:#fff">'
+                +'<strong>'+esc(h.subject)+'</strong>'
+                +'<p class="admin-chat-note">'+esc(when(h.at))+' · Sent to: '+esc((h.targets||[]).join(', '))+' · Sent: '+h.sent+' · Failed: '+h.failed+'</p>'
+                +'<p style="white-space:pre-wrap;line-height:1.6">'+esc(h.message)+'</p></div>';
+            }).join('');
+          }
+          if(!d.replies.length){replies.innerHTML='<p class="admin-chat-note">No replies yet.</p>';}
+          else{
+            replies.innerHTML=d.replies.map(function(r){
+              return '<div style="border:1px solid #cfe3d4;border-radius:12px;padding:14px;margin:10px 0;background:#f4faf5">'
+                +'<strong>'+esc(r.name||r.email)+'</strong>'
+                +'<p class="admin-chat-note">'+esc(r.email)+' · '+esc(when(r.at))+' · Re: '+esc(r.subject)+'</p>'
+                +'<p style="white-space:pre-wrap;line-height:1.6">'+esc(r.message)+'</p></div>';
+            }).join('');
+          }
+        }).catch(function(){list.innerHTML='<p class="admin-chat-note">Could not load. Check your connection.</p>';});
+    });
+  }
+  var token=new URLSearchParams(location.search).get('email-reply');
+  if(token){
+    var box=document.createElement('div');
+    box.style.cssText='position:fixed;inset:0;background:rgba(20,35,25,.65);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+    box.innerHTML='<div style="background:#fff;border-radius:18px;max-width:520px;width:100%;padding:22px;font-family:Georgia,serif;color:#1c2b21">'
+      +'<h2 style="margin:0 0 8px">Reply to Bright Path Giving</h2>'
+      +'<p id="replyAbout" style="color:#5c6b5f">Loading...</p>'
+      +'<label>Your name<br><input id="replyName" type="text" style="width:100%;padding:12px;border:1px solid #d8d2c4;border-radius:10px;margin:6px 0 12px"></label>'
+      +'<label>Your reply<br><textarea id="replyMessage" rows="6" style="width:100%;padding:12px;border:1px solid #d8d2c4;border-radius:10px;margin:6px 0 12px"></textarea></label>'
+      +'<button id="replySend" style="background:#173d2b;color:#fff;border:0;border-radius:999px;padding:13px 24px;font-weight:bold;width:100%">Send reply</button>'
+      +'<p id="replyStatus" role="status"></p></div>';
+    document.body.appendChild(box);
+    fetch('/api/reply-email?token='+encodeURIComponent(token)).then(function(r){return r.json();}).then(function(d){
+      document.getElementById('replyAbout').textContent=d.ok?('Re: '+d.subject):'This reply link was not found or has expired.';
+    }).catch(function(){});
+    document.getElementById('replySend').addEventListener('click',function(){
+      var msg=document.getElementById('replyMessage').value.trim();
+      var st=document.getElementById('replyStatus');
+      if(!msg){st.textContent='Write your reply first.';return;}
+      st.textContent='Sending...';
+      fetch('/api/reply-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,name:document.getElementById('replyName').value,message:msg})})
+        .then(function(r){return r.json();}).then(function(d){
+          st.textContent=d.ok?'Thank you. Your reply has been sent to Bright Path Giving.':('Not sent: '+(d.error||'error'));
+          if(d.ok){document.getElementById('replyMessage').value='';}
+        }).catch(function(){st.textContent='Not sent. Check your connection.';});
+    });
+  }
 })();
 </script>
 </body>
