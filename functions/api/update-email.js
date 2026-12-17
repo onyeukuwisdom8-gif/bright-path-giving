@@ -34,7 +34,7 @@ async function sha256Hex(text) {
     .join("");
 }
 
-function updateHtml(subject, message) {
+function updateHtml(subject, message, replyUrl) {
   const paragraphs = message
     .split(/\n{2,}/)
     .map((p) => "<p style=\"font-size:16px;line-height:1.6\">" + escapeHtml(p).replace(/\n/g, "<br>") + "</p>")
@@ -45,16 +45,18 @@ function updateHtml(subject, message) {
     paragraphs +
     "<p style=\"font-size:15px;line-height:1.6;margin-top:24px\">With gratitude,<br><strong>Bright Path Giving</strong><br>" +
     "<a href=\"https://bright-path-giving.pages.dev\" style=\"color:#173d2b\">bright-path-giving.pages.dev</a></p>" +
-    "<p style=\"font-size:13px;color:#5c6b5f;line-height:1.5\">You are receiving this because your email is registered with Bright Path Giving. Reply to this email if you do not want updates.</p>" +
+    (replyUrl ? "<p style=\"margin:24px 0\"><a href=\"" + replyUrl + "\" style=\"background:#173d2b;color:#ffffff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold\">Reply to Bright Path Giving</a></p>" : "") +
+    "<p style=\"font-size:13px;color:#5c6b5f;line-height:1.5\">You are receiving this because your email is registered with Bright Path Giving.</p>" +
     "</div>"
   );
 }
 
-function updateText(subject, message) {
+function updateText(subject, message, replyUrl) {
   return (
     subject + "\n\n" + message +
     "\n\nWith gratitude,\nBright Path Giving\nhttps://bright-path-giving.pages.dev" +
-    "\n\nYou are receiving this because your email is registered with Bright Path Giving. Reply to this email if you do not want updates."
+    (replyUrl ? "\n\nReply here: " + replyUrl : "") +
+    "\n\nYou are receiving this because your email is registered with Bright Path Giving."
   );
 }
 
@@ -88,6 +90,14 @@ export async function onRequest(context) {
     return json({ ok: false, error: "wrong admin password" }, 403);
   }
 
+  if (body.action === "history") {
+    let history = [];
+    let replies = [];
+    try { history = (await kv.get("update-email:history", "json")) || []; } catch { history = []; }
+    try { replies = (await kv.get("update-email:replies", "json")) || []; } catch { replies = []; }
+    return json({ ok: true, history: Array.isArray(history) ? history : [], replies: Array.isArray(replies) ? replies : [] });
+  }
+
   let index = [];
   try {
     index = (await kv.get("donations:index", "json")) || [];
@@ -111,8 +121,12 @@ export async function onRequest(context) {
   const from = env.RESEND_FROM || "Bright Path Giving <donations@brightpathgiving.site>";
   let sent = 0;
   const failures = [];
+  const historyId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   for (const email of targets) {
+    const replyToken = crypto.randomUUID().replace(/-/g, "");
+    const replyUrl = "https://bright-path-giving.pages.dev/?email-reply=" + replyToken;
     try {
+      await kv.put("update-email:reply-token:" + replyToken, JSON.stringify({ email, historyId, subject, at: new Date().toISOString() }), { expirationTtl: 60 * 60 * 24 * 180 });
       const res = await fetch(RESEND_API, {
         method: "POST",
         headers: {
@@ -123,8 +137,8 @@ export async function onRequest(context) {
           from,
           to: email,
           subject,
-          html: updateHtml(subject, message),
-          text: updateText(subject, message),
+          html: updateHtml(subject, message, replyUrl),
+          text: updateText(subject, message, replyUrl),
         }),
       });
       if (res.ok) {
@@ -140,5 +154,10 @@ export async function onRequest(context) {
   if (sent > 0) {
     await kv.put(countKey, String(sentToday + sent), { expirationTtl: 60 * 60 * 48 });
   }
-  return json({ ok: sent > 0, sent, failed: failures.length, failures, from });
+  let history = [];
+  try { history = (await kv.get("update-email:history", "json")) || []; } catch { history = []; }
+  if (!Array.isArray(history)) history = [];
+  history.unshift({ id: historyId, at: new Date().toISOString(), subject, message, recipient, targets, sent, failed: failures.length, from });
+  await kv.put("update-email:history", JSON.stringify(history.slice(0, 100)));
+  return json({ ok: sent > 0, sent, failed: failures.length, failures, from, historyId });
 }
