@@ -1,0 +1,43 @@
+name: Fix story video playback
+on:
+  push:
+    paths:
+      - '.github/workflows/faststart-video.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect and rebuild story.mp4 for web streaming
+        run: |
+          python3 - <<'PY'
+          import struct
+          with open('story.mp4','rb') as f:
+              data=f.read(64)
+              print('head atoms:', data[4:8])
+              f.seek(0,2); size=f.tell(); print('size',size)
+              pos=0
+              with open('story.mp4','rb') as g:
+                  while pos < size:
+                      g.seek(pos); h=g.read(16)
+                      if len(h)<8: break
+                      n=struct.unpack('>I',h[:4])[0]; t=h[4:8].decode('latin1')
+                      print('atom',t,'at',pos,'len',n)
+                      if n==1: n=struct.unpack('>Q',h[8:16])[0]
+                      if n==0: break
+                      pos+=n
+          PY
+          ffprobe -v error -show_entries stream=codec_name,width,height -show_entries format=duration,size -of default=noprint_wrappers=1 story.mp4
+          ffmpeg -y -i story.mp4 -vf "scale='min(960,iw)':-2" -c:v libx264 -profile:v high -pix_fmt yuv420p -preset medium -crf 27 -c:a aac -b:a 96k -movflags +faststart story-web.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height -show_entries format=duration,size -of default=noprint_wrappers=1 story-web.mp4
+          mv story-web.mp4 story.mp4
+      - name: Commit fixed video
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add story.mp4
+          git diff --cached --quiet || git commit -m 'Fix story video: web-optimized faststart MP4'
+          git push
